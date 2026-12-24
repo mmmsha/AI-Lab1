@@ -176,3 +176,32 @@ def test_delete_ticket_requires_agent(
     assert ok.status_code == 204
     missing = client.get(f"/tickets/{created['id']}", headers=user_headers)
     assert missing.status_code == 404
+
+
+def test_restore_ticket(
+    client: TestClient,
+    user_headers: dict[str, str],
+    agent_headers: dict[str, str],
+    admin_headers: dict[str, str],
+) -> None:
+    created = _create_ticket(client, user_headers, title="Recover archived printer request")
+    path = f"/tickets/{created['id']}"
+    search = {"search": created["title"]}
+    comment = client.post(f"{path}/comments", headers=user_headers, json={"body": "Details"})
+    assert comment.status_code == 201
+
+    for headers in (agent_headers, admin_headers):
+        assert client.delete(path, headers=headers).status_code == 204
+        assert client.post(f"{path}/restore", headers=user_headers).status_code == 403
+        page = client.get("/tickets", headers=user_headers, params=search).json()
+        assert page["items"] == []
+        assert page["total"] == 0
+        assert client.get(f"{path}/comments", headers=user_headers).status_code == 404
+
+        restored = client.post(f"{path}/restore", headers=headers)
+        assert restored.status_code == 200
+        for key in ("id", "title", "description", "tags", "status", "created_at"):
+            assert restored.json()[key] == created[key]
+        assert restored.json()["comment_count"] == 1
+        assert client.get("/tickets", headers=user_headers, params=search).json()["total"] == 1
+        assert client.post(f"{path}/restore", headers=headers).status_code == 404

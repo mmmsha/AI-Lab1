@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -44,3 +44,10 @@ def init_db() -> None:
     from app import models  # noqa: F401  (side-effect import)
 
     Base.metadata.create_all(bind=engine)
+    # create_all skips existing tables, including databases created before soft delete.
+    with engine.begin() as conn:
+        columns = inspect(conn).get_columns("tickets")
+        if not any(column["name"] == "deleted_at" for column in columns):
+            column_type = Base.metadata.tables["tickets"].c.deleted_at.type
+            sql_type = column_type.compile(dialect=conn.dialect)
+            conn.exec_driver_sql(f"ALTER TABLE tickets ADD COLUMN deleted_at {sql_type}")
