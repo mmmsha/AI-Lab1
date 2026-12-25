@@ -124,6 +124,17 @@ class TicketService:
         self.tickets.delete(ticket)
         self.db.commit()
 
+    def restore(self, ticket_id: int) -> Ticket:
+        ticket = self.tickets.get(ticket_id, include_deleted=True)
+        if ticket is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found.")
+        if ticket.deleted_at is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ticket is active.")
+        ticket.deleted_at = None
+        self.db.commit()
+        self.db.refresh(ticket)
+        return ticket
+
     def assign(self, ticket_id: int, assignee_id: int | None) -> Ticket:
         ticket = self.get(ticket_id)
         if assignee_id is None:

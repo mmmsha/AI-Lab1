@@ -176,3 +176,36 @@ def test_delete_ticket_requires_agent(
     assert ok.status_code == 204
     missing = client.get(f"/tickets/{created['id']}", headers=user_headers)
     assert missing.status_code == 404
+
+
+def test_restore_ticket(
+    client: TestClient,
+    user_headers: dict[str, str],
+    agent_headers: dict[str, str],
+    admin_headers: dict[str, str],
+) -> None:
+    created = _create_ticket(client, user_headers, title="Restore test ticket")
+    listing = "/tickets?search=Restore%20test%20ticket"
+    path = f"/tickets/{created['id']}"
+    restore = f"{path}/restore"
+    comment = client.post(
+        f"{path}/comments", headers=user_headers, json={"body": "Keep this comment."}
+    )
+    assert comment.status_code == 201
+    assert client.delete(path, headers=admin_headers).status_code == 204
+    page = client.get(listing, headers=user_headers).json()
+    assert page["items"] == []
+    assert page["total"] == 0
+    assert client.get(f"{path}/comments", headers=user_headers).status_code == 404
+    assert client.post(restore, headers=user_headers).status_code == 403
+    response = client.post(restore, headers=agent_headers)
+    assert response.status_code == 200
+    restored = response.json()
+    for field in ("id", "title", "description", "status", "tags"):
+        assert restored[field] == created[field]
+    assert restored["comment_count"] == 1
+    assert client.get(listing, headers=user_headers).json()["total"] == 1
+    assert client.post(restore, headers=admin_headers).status_code == 409
+    assert client.delete(path, headers=agent_headers).status_code == 204
+    assert client.post(restore, headers=admin_headers).status_code == 200
+    assert client.post("/tickets/99999/restore", headers=admin_headers).status_code == 404
