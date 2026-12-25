@@ -176,3 +176,30 @@ def test_delete_ticket_requires_agent(
     assert ok.status_code == 204
     missing = client.get(f"/tickets/{created['id']}", headers=user_headers)
     assert missing.status_code == 404
+
+
+def test_soft_delete_and_restore(
+    client: TestClient,
+    user_headers: dict[str, str],
+    agent_headers: dict[str, str],
+    admin_headers: dict[str, str],
+) -> None:
+    created = _create_ticket(client, user_headers, title="Restore regression")
+    path = f"/tickets/{created['id']}"
+    listing = "/tickets?search=Restore%20regression"
+    comment = client.post(f"{path}/comments", headers=user_headers, json={"body": "Keep me"})
+    assert comment.status_code == 201
+
+    for actor in (agent_headers, admin_headers):
+        assert client.delete(path, headers=actor).status_code == 204
+        hidden = client.get(listing, headers=user_headers).json()
+        assert hidden["items"] == [] and hidden["total"] == 0
+        assert client.get(f"{path}/comments", headers=user_headers).status_code == 404
+        assert client.post(f"{path}/restore", headers=user_headers).status_code == 403
+        restored = client.post(f"{path}/restore", headers=actor)
+        assert restored.status_code == 200
+        for field in ("id", "title", "description", "status", "tags", "created_at"):
+            assert restored.json()[field] == created[field]
+        assert restored.json()["comment_count"] == 1
+        assert client.get(listing, headers=user_headers).json()["total"] == 1
+        assert client.post(f"{path}/restore", headers=actor).status_code == 404

@@ -105,7 +105,7 @@ def update_ticket(
     "/{ticket_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
-    summary="Delete a ticket (agent / admin)",
+    summary="Soft delete a ticket (agent / admin)",
 )
 def delete_ticket(
     ticket_id: int,
@@ -114,6 +114,20 @@ def delete_ticket(
 ) -> Response:
     TicketService(db).delete(ticket_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{ticket_id}/restore",
+    response_model=TicketRead,
+    summary="Restore a deleted ticket (agent / admin)",
+)
+def restore_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_agent_or_admin),
+) -> TicketRead:
+    service = TicketService(db)
+    return service.to_read(service.restore(ticket_id))
 
 
 @router.post(

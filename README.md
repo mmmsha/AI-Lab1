@@ -182,7 +182,8 @@ The suite uses its own SQLite file under `tests/test_tickets.db`, recreated per 
 | POST   | `/tickets`                          | any user     | Open a new ticket                            |
 | GET    | `/tickets/{id}`                     | any user     | Fetch a ticket                               |
 | PUT    | `/tickets/{id}`                     | agent/admin  | Update title / description / tags / priority |
-| DELETE | `/tickets/{id}`                     | agent/admin  | Delete a ticket                              |
+| DELETE | `/tickets/{id}`                     | agent/admin  | Soft delete a ticket, retaining comments and tags |
+| POST   | `/tickets/{id}/restore`             | agent/admin  | Restore a deleted ticket (404 if active or missing) |
 | POST   | `/tickets/{id}/assign`              | agent/admin  | Assign / unassign agent                      |
 | POST   | `/tickets/{id}/status`              | agent/admin  | Move through state machine                   |
 | GET    | `/tickets/{id}/comments`            | any user     | List comments on a ticket                    |
