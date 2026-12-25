@@ -43,12 +43,14 @@ class TicketRepository:
 
     # --- queries ----------------------------------------------------------------
 
-    def get(self, ticket_id: int) -> Ticket | None:
+    def get(self, ticket_id: int, *, include_deleted: bool = False) -> Ticket | None:
         stmt = (
             select(Ticket)
             .options(selectinload(Ticket.tags), selectinload(Ticket.comments))
             .where(Ticket.id == ticket_id)
         )
+        if not include_deleted:
+            stmt = stmt.where(Ticket.deleted_at.is_(None))
         return self.db.execute(stmt).unique().scalar_one_or_none()
 
     def list(
@@ -57,7 +59,7 @@ class TicketRepository:
         stmt = select(Ticket).options(selectinload(Ticket.tags))
         count_stmt = select(func.count(Ticket.id))
 
-        clauses = []
+        clauses = [Ticket.deleted_at.is_(None)]
         if filters.status is not None:
             clauses.append(Ticket.status == filters.status)
         if filters.priority is not None:
@@ -108,24 +110,39 @@ class TicketRepository:
         return {tid: int(count) for tid, count in self.db.execute(stmt).all()}
 
     def count(self) -> int:
-        return int(self.db.execute(select(func.count(Ticket.id))).scalar_one())
+        stmt = select(func.count(Ticket.id)).where(Ticket.deleted_at.is_(None))
+        return int(self.db.execute(stmt).scalar_one())
 
     def count_by_status(self) -> dict[str, int]:
-        stmt = select(Ticket.status, func.count(Ticket.id)).group_by(Ticket.status)
+        stmt = (
+            select(Ticket.status, func.count(Ticket.id))
+            .where(Ticket.deleted_at.is_(None))
+            .group_by(Ticket.status)
+        )
         return {status.value: int(c) for status, c in self.db.execute(stmt).all()}
 
     def count_by_priority(self) -> dict[str, int]:
-        stmt = select(Ticket.priority, func.count(Ticket.id)).group_by(Ticket.priority)
+        stmt = (
+            select(Ticket.priority, func.count(Ticket.id))
+            .where(Ticket.deleted_at.is_(None))
+            .group_by(Ticket.priority)
+        )
         return {priority.value: int(c) for priority, c in self.db.execute(stmt).all()}
 
     def count_by_category(self) -> dict[str, int]:
-        stmt = select(Ticket.category, func.count(Ticket.id)).group_by(Ticket.category)
+        stmt = (
+            select(Ticket.category, func.count(Ticket.id))
+            .where(Ticket.deleted_at.is_(None))
+            .group_by(Ticket.category)
+        )
         return {category.value: int(c) for category, c in self.db.execute(stmt).all()}
 
     def average_resolution_seconds(self) -> float | None:
         """Average wall-clock seconds between creation and resolution."""
         rows = self.db.execute(
-            select(Ticket.created_at, Ticket.resolved_at).where(Ticket.resolved_at.is_not(None))
+            select(Ticket.created_at, Ticket.resolved_at).where(
+                Ticket.deleted_at.is_(None), Ticket.resolved_at.is_not(None)
+            )
         ).all()
         if not rows:
             return None
@@ -138,7 +155,3 @@ class TicketRepository:
         self.db.add(ticket)
         self.db.flush()
         return ticket
-
-    def delete(self, ticket: Ticket) -> None:
-        self.db.delete(ticket)
-        self.db.flush()

@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
+from app.models.ticket import Ticket
 
 
 class CommentRepository:
@@ -28,4 +29,5 @@ class CommentRepository:
         return comment
 
     def count(self) -> int:
-        return int(self.db.execute(select(func.count(Comment.id))).scalar_one())
+        stmt = select(func.count(Comment.id)).join(Ticket).where(Ticket.deleted_at.is_(None))
+        return int(self.db.execute(stmt).scalar_one())

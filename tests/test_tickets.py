@@ -176,3 +176,45 @@ def test_delete_ticket_requires_agent(
     assert ok.status_code == 204
     missing = client.get(f"/tickets/{created['id']}", headers=user_headers)
     assert missing.status_code == 404
+
+
+def test_soft_delete_and_restore(
+    client: TestClient,
+    user_headers: dict[str, str],
+    agent_headers: dict[str, str],
+    admin_headers: dict[str, str],
+) -> None:
+    created = _create_ticket(client, user_headers, title="Restore archived printer")
+    path = f"/tickets/{created['id']}"
+    listing = "/tickets?search=archived&page_size=1"
+    comment = client.post(f"{path}/comments", headers=user_headers, json={"body": "Keep me"})
+    assert comment.status_code == 201
+    before = client.get("/stats/overview", headers=user_headers).json()
+
+    deleted = client.delete(path, headers=admin_headers)
+    assert deleted.status_code == 204
+    page = client.get(listing, headers=user_headers).json()
+    assert page["items"] == []
+    assert page["total"] == 0
+    assert client.get(f"{path}/comments", headers=user_headers).status_code == 404
+    stats = client.get("/stats/overview", headers=user_headers).json()
+    assert stats["total_tickets"] == before["total_tickets"] - 1
+    assert stats["total_comments"] == before["total_comments"] - 1
+
+    forbidden = client.post(f"{path}/restore", headers=user_headers)
+    assert forbidden.status_code == 403
+    restored = client.post(f"{path}/restore", headers=agent_headers)
+    assert restored.status_code == 200
+    body = restored.json()
+    assert body["id"] == created["id"]
+    assert body["tags"] == created["tags"]
+    assert body["comment_count"] == 1
+    page = client.get(listing, headers=user_headers).json()
+    assert page["total"] == 1
+    assert page["items"][0]["id"] == created["id"]
+    assert client.get("/stats/overview", headers=user_headers).json() == before
+
+    repeated = client.post(f"{path}/restore", headers=admin_headers)
+    assert repeated.status_code == 409
+    missing = client.post("/tickets/999999/restore", headers=admin_headers)
+    assert missing.status_code == 404
