@@ -8,9 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.models.user import User
+from app.repositories.comment_repository import CommentRepository
+from app.repositories.ticket_repository import TicketRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import Page
 from app.schemas.user import UserCreate, UserRead, UserUpdate
+from app.schemas.user_export import CommentExport, TicketExport, UserExport
 
 
 class UserService:
@@ -19,6 +22,15 @@ class UserService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.users = UserRepository(db)
+
+    def export_data(self, user: User) -> UserExport:
+        tickets = TicketRepository(self.db).list_by_requester(user.id)
+        comments = CommentRepository(self.db).list_by_author(user.id)
+        return UserExport(
+            profile=UserRead.model_validate(user),
+            tickets=[TicketExport.model_validate(ticket) for ticket in tickets],
+            comments=[CommentExport.model_validate(comment) for comment in comments],
+        )
 
     def create(self, payload: UserCreate) -> User:
         if self.users.get_by_email(str(payload.email)) is not None:

@@ -41,6 +41,10 @@ class TicketRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def list_by_requester(self, requester_id: int) -> list[Ticket]:
+        stmt = select(Ticket).where(Ticket.requester_id == requester_id).order_by(Ticket.id)
+        return list(self.db.scalars(stmt))
+
     # --- queries ----------------------------------------------------------------
 
     def get(self, ticket_id: int) -> Ticket | None:

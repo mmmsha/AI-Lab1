@@ -175,6 +175,7 @@ The suite uses its own SQLite file under `tests/test_tickets.db`, recreated per 
 | GET    | `/health`                           | public       | Liveness probe                               |
 | GET    | `/users`                            | any user     | List users (paginated)                       |
 | POST   | `/users`                            | admin        | Create a user                                |
+| GET    | `/users/me/export`                  | any user     | Download own profile, tickets and comments as JSON |
 | GET    | `/users/{id}`                       | any user     | Fetch a user                                 |
 | PUT    | `/users/{id}`                       | admin        | Update a user                                |
 | DELETE | `/users/{id}`                       | admin        | Delete a user                                |

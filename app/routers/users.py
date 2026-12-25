@@ -10,6 +10,7 @@ from app.core.dependencies import get_current_user, require_admin
 from app.models.user import User
 from app.schemas.common import Page
 from app.schemas.user import UserCreate, UserRead, UserUpdate
+from app.schemas.user_export import UserExport
 from app.services.user_service import UserService
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -42,6 +43,17 @@ def create_user(
 ) -> UserRead:
     user = UserService(db).create(payload)
     return UserRead.model_validate(user)
+
+
+@router.get("/me/export", response_model=UserExport, summary="Download my data as JSON")
+def export_my_data(
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserExport:
+    response.headers["Content-Disposition"] = 'attachment; filename="my-data.json"'
+    response.headers["Cache-Control"] = "no-store"
+    return UserService(db).export_data(current_user)
 
 
 @router.get(

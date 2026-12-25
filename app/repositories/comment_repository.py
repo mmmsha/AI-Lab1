@@ -14,6 +14,10 @@ class CommentRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def list_by_author(self, author_id: int) -> list[Comment]:
+        stmt = select(Comment).where(Comment.author_id == author_id).order_by(Comment.id)
+        return list(self.db.scalars(stmt))
+
     def list_for_ticket(self, ticket_id: int) -> list[Comment]:
         stmt = (
             select(Comment)
